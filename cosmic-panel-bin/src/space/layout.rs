@@ -496,11 +496,14 @@ impl PanelSpace {
             + spacing_scaled * num_lists.saturating_sub(1) as f64)
             as i32;
 
+        // SP3/Redox: without applets (none are built yet) the panel would size itself to nothing and
+        // never draw; keep at least the configured applet icon size as thickness.
         let new_list_thickness = (2.0 * padding_scaled
-            + chain!(left.clone(), center.clone(), right.clone())
+            + (chain!(left.clone(), center.clone(), right.clone())
                 .map(|(_, _, _, thickness, _, _)| thickness)
                 .max()
-                .unwrap_or(0) as f64
+                .unwrap_or(0) as f64)
+                .max(self.config.size.get_applet_icon_size(true) as f64)
                 * self.scale) as i32;
 
         self.actual_size = Size::<i32, Physical>::from(if self.config.is_horizontal() {
