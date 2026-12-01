@@ -146,8 +146,18 @@ impl PanelSpace {
         } else if let Some(c) = env_bar {
             [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]]
         } else {
-            [bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]]
+            // The theme default (0.106 grey) is almost the wallpaper's darkness: lift it a bit so
+            // the bar can be seen (SP3 has no theme daemon; COSMIC_PANEL_BAR_COLOR overrides).
+            let lift = |c: f32| (c + 0.16).min(1.0);
+            let (r, g, b) = (lift(bg[0]), lift(bg[1]), lift(bg[2]));
+            [r * bg[3], g * bg[3], b * bg[3], bg[3]]
         };
+        {
+            static LOGGED2: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if LOGGED2.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
+                tracing::warn!("SP3 panel '{}': clear colour {:?}", self.config.name, clear_color);
+            }
+        }
 
         if self.is_dirty && self.has_frame {
             let hovered_clients: HashSet<_> = self
