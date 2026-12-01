@@ -103,6 +103,16 @@ impl PanelSpace {
         if self.space_event.get().is_some()
             || (self.dimensions.w <= 20 || self.dimensions.h <= 20)
         {
+            static LOGGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if LOGGED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 12 {
+                tracing::warn!(
+                    "SP3 panel '{}': render skipped: space_event {:?}, dimensions {:?}, actual {:?}",
+                    self.config.name,
+                    self.space_event.get(),
+                    self.dimensions,
+                    self.actual_size
+                );
+            }
             return Ok(());
         }
 

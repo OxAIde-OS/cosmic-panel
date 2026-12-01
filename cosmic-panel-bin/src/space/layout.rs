@@ -503,7 +503,7 @@ impl PanelSpace {
                 .map(|(_, _, _, thickness, _, _)| thickness)
                 .max()
                 .unwrap_or(0) as f64)
-                .max(self.config.size.get_applet_icon_size(true) as f64)
+                .max((self.config.size.get_applet_icon_size(true) as f64).max(36.0))
                 * self.scale) as i32;
 
         self.actual_size = Size::<i32, Physical>::from(if self.config.is_horizontal() {
@@ -516,6 +516,19 @@ impl PanelSpace {
         .to_i32_round();
 
         let actual_size_constrained = self.constrain_dim(self.actual_size, Some(gap as u32));
+        tracing::warn!(
+            "SP3 panel '{}': scale {} icon {} padding_scaled {} list_length {} list_thickness {} actual {:?} constrained {:?} gap {} horizontal {}",
+            self.config.name,
+            self.scale,
+            self.config.size.get_applet_icon_size(true),
+            padding_scaled,
+            new_list_length,
+            new_list_thickness,
+            self.actual_size,
+            actual_size_constrained,
+            gap,
+            self.config.is_horizontal()
+        );
         if self.config.is_horizontal() {
             self.actual_size.h = actual_size_constrained.h;
         } else {
