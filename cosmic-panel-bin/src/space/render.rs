@@ -136,8 +136,15 @@ impl PanelSpace {
                 tracing::warn!("SP3 panel '{}': bar colour {:?}", self.config.name, bg);
             }
         }
+        // COSMIC_PANEL_BAR_COLOR="r,g,b,a" (0..1) overrides the bar colour for tests.
+        let env_bar: Option<[f32; 4]> = std::env::var("COSMIC_PANEL_BAR_COLOR").ok().and_then(|v| {
+            let p: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            (p.len() == 4).then(|| [p[0], p[1], p[2], p[3]])
+        });
         let clear_color = if debug_red {
             [1., 0., 0., 1.]
+        } else if let Some(c) = env_bar {
+            [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]]
         } else {
             [bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]]
         };
@@ -291,7 +298,12 @@ impl PanelSpace {
                     .into_iter()
                     .map(PanelRenderElement::Iced)
                 }) {
-                    elements.extend(bg);
+                    // SP3: this iced element draws transparent pixels; if the damage tracker treats
+                    // it as opaque it overwrites the clear colour with them (the bar then stays
+                    // invisible although the surface reaches the screen). Skip it unless asked.
+                    if std::env::var_os("COSMIC_PANEL_ICED_BG").is_some() {
+                        elements.extend(bg);
+                    }
                 };
 
                 sp3_step(&self.config.name, "render_output", &format!("{} elements age {}", elements.len(), age));
