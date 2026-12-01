@@ -92,6 +92,13 @@ impl RenderElement<GlesRenderer> for PanelRenderElement {
     }
 }
 
+fn sp3_step(name: &str, what: &str, extra: &str) {
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    if N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 80 {
+        tracing::warn!("SP3 panel '{}': {} {}", name, what, extra);
+    }
+}
+
 impl PanelSpace {
     pub(crate) fn render(
         &mut self,
@@ -125,6 +132,7 @@ impl PanelSpace {
                 .filter_map(|c| c.surface.wl_surface().map(|s| s.id()))
                 .collect();
             tracing::trace!("Rendering space");
+            sp3_step(&self.config.name, "render start", &format!("dim {:?}", self.dimensions));
             let my_renderer = match self.damage_tracked_renderer.as_mut() {
                 Some(r) => r,
                 None => return Ok(()),
@@ -269,12 +277,15 @@ impl PanelSpace {
                     elements.extend(bg);
                 };
 
+                sp3_step(&self.config.name, "render_output", &format!("{} elements age {}", elements.len(), age));
                 let _res =
                     my_renderer.render_output(renderer, &mut f, age, &elements, clear_color)?;
                 drop(f);
                 // let mut dmg = res.damage.cloned();
 
+                sp3_step(&self.config.name, "swap_buffers", "");
                 egl_surface.swap_buffers(None)?;
+                sp3_step(&self.config.name, "swap_buffers done", "");
 
                 for window in self.space.elements().filter_map(|w| {
                     if let CosmicMappedInternal::Window(w) = w { Some(w) } else { None }
@@ -300,6 +311,7 @@ impl PanelSpace {
                 let wl_surface = self.layer.as_ref().unwrap().wl_surface().clone();
                 wl_surface.frame(qh, wl_surface.clone());
                 wl_surface.commit();
+                sp3_step(&self.config.name, "committed", "");
 
                 self.is_dirty = false;
                 self.has_frame = false;
