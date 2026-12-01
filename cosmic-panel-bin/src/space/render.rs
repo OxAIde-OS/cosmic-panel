@@ -123,7 +123,10 @@ impl PanelSpace {
             return Ok(());
         }
 
-        let clear_color = [0., 0., 0., 0.];
+        // Debug (SP3): COSMIC_PANEL_DEBUG_RED clears the panel surface to opaque red (and skips the
+        // elements) to tell panel content from compositing problems.
+        let debug_red = std::env::var_os("COSMIC_PANEL_DEBUG_RED").is_some_and(|v| v != "0");
+        let clear_color = if debug_red { [1., 0., 0., 1.] } else { [0., 0., 0., 0.] };
 
         if self.is_dirty && self.has_frame {
             let hovered_clients: HashSet<_> = self
@@ -278,6 +281,9 @@ impl PanelSpace {
                 };
 
                 sp3_step(&self.config.name, "render_output", &format!("{} elements age {}", elements.len(), age));
+                if debug_red {
+                    elements.clear();
+                }
                 let _res =
                     my_renderer.render_output(renderer, &mut f, age, &elements, clear_color)?;
                 drop(f);
