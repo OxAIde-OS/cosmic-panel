@@ -126,7 +126,21 @@ impl PanelSpace {
         // Debug (SP3): COSMIC_PANEL_DEBUG_RED clears the panel surface to opaque red (and skips the
         // elements) to tell panel content from compositing problems.
         let debug_red = std::env::var_os("COSMIC_PANEL_DEBUG_RED").is_some_and(|v| v != "0");
-        let clear_color = if debug_red { [1., 0., 0., 1.] } else { [0., 0., 0., 0.] };
+        // SP3: the iced background element draws nothing on Redox (the bar stayed transparent even with
+        // an opaque `background` config), so paint the configured bar colour as the clear colour
+        // (premultiplied); the element, if it does draw, goes on top.
+        let bg = self.bg_color();
+        {
+            static LOGGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if LOGGED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
+                tracing::warn!("SP3 panel '{}': bar colour {:?}", self.config.name, bg);
+            }
+        }
+        let clear_color = if debug_red {
+            [1., 0., 0., 1.]
+        } else {
+            [bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]]
+        };
 
         if self.is_dirty && self.has_frame {
             let hovered_clients: HashSet<_> = self
