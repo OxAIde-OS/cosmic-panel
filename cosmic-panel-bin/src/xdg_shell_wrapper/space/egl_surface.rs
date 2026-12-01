@@ -80,6 +80,10 @@ unsafe impl EGLNativeSurface for ClientEglSurface {
 
     fn resize(&self, width: i32, height: i32, dx: i32, dy: i32) -> bool {
         wayland_egl::WlEglSurface::resize(&self.wl_egl_surface, width, height, dx, dy);
+        tracing::warn!(
+            "SP3 panel: wl_egl_window_resize({width}x{height}) -> window now {:?}",
+            self.wl_egl_surface.get_size()
+        );
         true
     }
 }
