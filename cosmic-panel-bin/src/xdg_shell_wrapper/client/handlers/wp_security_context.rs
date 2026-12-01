@@ -1,10 +1,10 @@
 use std::{
-    os::{
-        linux::net::SocketAddrExt,
-        unix::net::{SocketAddr, UnixListener, UnixStream},
-    },
+    os::unix::net::{UnixListener, UnixStream},
     sync::{Arc, Mutex},
 };
+
+#[cfg(target_os = "linux")]
+use std::os::{linux::net::SocketAddrExt, unix::net::SocketAddr};
 
 use cctk::wayland_client::{
     Dispatch, Proxy, QueueHandle, delegate_dispatch,
@@ -56,6 +56,17 @@ impl SecurityContextManager {
         &self,
         qh: &QueueHandle<GlobalState>,
     ) -> std::io::Result<WpSecurityContextV1> {
+        // Abstract unix sockets are Linux-only.
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = qh;
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "security contexts need abstract sockets",
+            ));
+        }
+        #[cfg(target_os = "linux")]
+        {
         // create a close fd that we can use to close the listener
         let (close_fd_ours, close_fd) = rustix::pipe::pipe()?;
         let s: String = Alphanumeric.sample_string(&mut rand::rng(), 50);
@@ -80,6 +91,7 @@ impl SecurityContextManager {
         }
 
         Ok(wp_security_context)
+        }
     }
 }
 

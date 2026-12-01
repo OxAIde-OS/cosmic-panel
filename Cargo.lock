@@ -4426,7 +4426,7 @@ checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
 [[package]]
 name = "smithay"
 version = "0.7.0"
-source = "git+https://github.com/jackpot51/smithay?branch=redox#d667cde2f7ee863329a8a0c5e91fb0fc932b17be"
+source = "git+https://github.com/jackpot51/smithay?branch=redox#13488e2fc469841763495f89db832429534d82f5"
 dependencies = [
  "appendlist",
  "atomic_float",
