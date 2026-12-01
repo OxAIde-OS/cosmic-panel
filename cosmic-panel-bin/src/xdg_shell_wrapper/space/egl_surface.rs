@@ -80,9 +80,17 @@ unsafe impl EGLNativeSurface for ClientEglSurface {
 
     fn resize(&self, width: i32, height: i32, dx: i32, dy: i32) -> bool {
         wayland_egl::WlEglSurface::resize(&self.wl_egl_surface, width, height, dx, dy);
+        // struct wl_egl_window { intptr_t version; int width; int height; int dx; int dy;
+        //                        int attached_width; int attached_height; ... } (wayland-egl-backend.h).
+        // get_size() reads the ATTACHED size (set by the driver on attach), which swrast never sets,
+        // so read the requested size directly.
+        let raw = unsafe {
+            let p = self.wl_egl_surface.ptr() as *const i32;
+            (p.add(2).read(), p.add(3).read(), p.add(6).read(), p.add(7).read())
+        };
         tracing::warn!(
-            "SP3 panel: wl_egl_window_resize({width}x{height}) -> window now {:?}",
-            self.wl_egl_surface.get_size()
+            "SP3 panel: wl_egl_window_resize({width}x{height}) -> struct width {} height {} (attached {}x{})",
+            raw.0, raw.1, raw.2, raw.3
         );
         true
     }
