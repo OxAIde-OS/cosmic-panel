@@ -394,6 +394,9 @@ impl PanelSpace {
         conn: &Connection,
     ) -> Self {
         let name = format!("{}-{}", config.name, config.output);
+        // the configured `background = Color(..)` must apply from the start (not only after the
+        // first theme animation finished), see old-tracker#13
+        let color_override = config.bg_color_override();
         let visibility =
             if config.autohide.is_some() { Visibility::Hidden } else { Visibility::Visible };
         Self {
@@ -425,7 +428,7 @@ impl PanelSpace {
             start_instant: Instant::now(),
             s_focused_surface: Default::default(),
             s_hovered_surface: Default::default(),
-            colors: PanelColors::new(theme),
+            colors: PanelColors::new(theme).with_color_override(color_override),
             actual_size: (0, 0).into(),
             input_region: None,
             damage_tracked_renderer: None,

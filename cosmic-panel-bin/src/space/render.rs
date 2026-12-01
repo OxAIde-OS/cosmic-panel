@@ -148,7 +148,9 @@ impl PanelSpace {
         } else {
             // The theme default (0.106 grey) is almost the wallpaper's darkness: lift it a bit so
             // the bar can be seen (SP3 has no theme daemon; COSMIC_PANEL_BAR_COLOR overrides).
-            let lift = |c: f32| (c + 0.16).min(1.0);
+            // (only for the theme default: a configured `background` colour is used as is)
+            let lift_by = if self.colors.color_override.is_some() { 0.0 } else { 0.16 };
+            let lift = |c: f32| (c + lift_by).min(1.0);
             let (r, g, b) = (lift(bg[0]), lift(bg[1]), lift(bg[2]));
             [r * bg[3], g * bg[3], b * bg[3], bg[3]]
         };
