@@ -1332,6 +1332,45 @@ impl PanelSpace {
         self.last_dirty.unwrap_or_else(Instant::now)
     }
 
+    /// Mesa's swrast EGL surface on the wayland platform keeps allocating buffers of the original
+    /// wl_egl_window size after `wl_egl_window_resize` (seen on the SP3: the window struct has the new
+    /// size, the comp still gets the old one): on a size change create a fresh window + EGL surface.
+    fn recreate_egl_surface(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        dim: Size<i32, Logical>,
+    ) -> bool {
+        let Some(layer) = self.layer.as_ref() else {
+            return false;
+        };
+        let wl_surface = layer.wl_surface().clone();
+        let Ok(win) = WlEglSurface::new(wl_surface.id(), dim.w, dim.h) else {
+            return false;
+        };
+        let client_egl_surface = unsafe { ClientEglSurface::new(win, wl_surface) };
+        let display = renderer.egl_context().display().clone();
+        let (Some(pixel_format), config_id) =
+            (renderer.egl_context().pixel_format(), renderer.egl_context().config_id())
+        else {
+            return false;
+        };
+        match unsafe { EGLSurface::new(&display, pixel_format, config_id, client_egl_surface) } {
+            Ok(mut new_surface) => {
+                _ = unsafe { renderer.egl_context().make_current_with_surface(&new_surface) };
+                let _ = renderer.bind(&mut new_surface);
+                let _ = unsafe { SwapInterval(display.get_display_handle().handle, 0) };
+                tracing::warn!("SP3 panel '{}': recreated the EGL window surface at {}x{}", self.config.name, dim.w, dim.h);
+                // the old surface (and its wl_egl_window) is dropped here
+                self.egl_surface = Some(new_surface);
+                true
+            },
+            Err(err) => {
+                tracing::warn!("SP3 panel '{}': recreating the EGL surface failed: {:?}", self.config.name, err);
+                false
+            },
+        }
+    }
+
     pub fn configure_panel_layer(
         &mut self,
         _layer: &LayerSurface,
@@ -1448,6 +1487,14 @@ impl PanelSpace {
                         renderer.replace(new_renderer);
                         self.egl_surface.replace(egl_surface);
                     }
+                    if !first
+                        && (dim.w, dim.h) != (self.dimensions.w, self.dimensions.h)
+                        && self.egl_surface.is_some()
+                    {
+                        if let Some(r) = renderer.as_mut() {
+                            self.recreate_egl_surface(r, dim);
+                        }
+                    }
                     if let (Some(renderer), Some(egl_surface)) =
                         (renderer.as_mut(), self.egl_surface.as_mut())
                     {
@@ -1495,6 +1542,13 @@ impl PanelSpace {
                 }
                 let dim = self.constrain_dim((width, height).into(), Some(self.gap() as u32));
 
+                if (dim.w, dim.h) != (self.dimensions.w, self.dimensions.h)
+                    && self.egl_surface.is_some()
+                {
+                    if let Some(r) = renderer.as_mut() {
+                        self.recreate_egl_surface(r, dim);
+                    }
+                }
                 if let (Some(renderer), Some(egl_surface)) =
                     (renderer.as_mut(), self.egl_surface.as_mut())
                 {
