@@ -66,6 +66,8 @@ rustix = "1.0"
 cosmic-notifications-util = { git = "https://github.com/pop-os/cosmic-notifications", default-features = false }
 # cosmic-notifications-util = { path = "../../cosmic-notifications-daemon/cosmic-notifications-util", default-features = false }
 wayland-backend = { version = "0.3.11", features = ["client_system"] }
-zbus = { version = "5.10", features = ["tokio", "p2p"] }
 ordered-stream = "0.2.0"
 futures = "0.3.31"
+
+[target.'cfg(not(target_os = "redox"))'.dependencies]
+zbus = { version = "5.10", features = ["tokio", "p2p"] }

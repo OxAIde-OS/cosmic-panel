@@ -1,3 +1,5 @@
+#[cfg(not(target_os = "redox"))]
+mod imp {
 use futures::stream::Stream;
 use ordered_stream::OrderedStreamExt;
 use std::sync::Arc;
@@ -68,4 +70,23 @@ impl CosmicWorkspaces {
             let _ = proxy.hide().await;
         });
     }
+}
+}
+#[cfg(not(target_os = "redox"))]
+pub use imp::CosmicWorkspaces;
+
+// Redox has no D-Bus: the workspaces overlay is never shown.
+#[cfg(target_os = "redox")]
+#[derive(Clone, Debug)]
+pub struct CosmicWorkspaces;
+
+#[cfg(target_os = "redox")]
+impl CosmicWorkspaces {
+    pub fn new() -> Result<Self, std::io::Error> {
+        Err(std::io::Error::other("no D-Bus on Redox"))
+    }
+    pub fn is_shown_event_source(&self) -> calloop::channel::Channel<bool> {
+        calloop::channel::channel().1
+    }
+    pub fn hide(&self) {}
 }

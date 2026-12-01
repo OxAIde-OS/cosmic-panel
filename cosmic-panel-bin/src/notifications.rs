@@ -9,17 +9,21 @@ use std::os::{
     unix::net::UnixStream,
 };
 use tracing::info;
+#[cfg(not(target_os = "redox"))]
 use zbus::{connection::Builder, proxy};
 
+#[cfg(not(target_os = "redox"))]
 #[proxy(
     default_service = "com.system76.NotificationsSocket",
     interface = "com.system76.NotificationsSocket",
     default_path = "/com/system76/NotificationsSocket"
 )]
+#[cfg(not(target_os = "redox"))]
 pub trait NotificationsSocket {
     /// get an fd for an applet
     fn get_fd(&self) -> zbus::Result<zbus::zvariant::OwnedFd>;
 }
+#[cfg(not(target_os = "redox"))]
 pub async fn notifications_conn() -> Result<NotificationsSocketProxy<'static>> {
     info!("Connecting to notifications daemon");
     let fd_num = std::env::var(PANEL_NOTIFICATIONS_FD)
@@ -48,4 +52,21 @@ pub async fn notifications_conn() -> Result<NotificationsSocketProxy<'static>> {
     info!("Connected to notifications");
 
     Ok(proxy)
+}
+
+// Redox has no D-Bus (and zbus needs nix's cmsg support): no notifications
+// daemon connection; the panel just starts without the notifications applet.
+#[cfg(target_os = "redox")]
+pub struct NotificationsSocketProxy<'a>(std::marker::PhantomData<&'a ()>);
+
+#[cfg(target_os = "redox")]
+impl NotificationsSocketProxy<'_> {
+    pub async fn get_fd(&self) -> anyhow::Result<std::os::fd::OwnedFd> {
+        Err(anyhow::anyhow!("no D-Bus on Redox"))
+    }
+}
+
+#[cfg(target_os = "redox")]
+pub async fn notifications_conn() -> Result<NotificationsSocketProxy<'static>> {
+    Err(anyhow::anyhow!("no D-Bus on Redox"))
 }
