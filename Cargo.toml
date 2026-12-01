@@ -5,6 +5,7 @@ members = [
     "xdg-shell-wrapper-config",
 ]
 resolver = "3"
+exclude = ["smithay-redox"]
 
 [profile.dev]
 opt-level = 1
