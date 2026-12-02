@@ -56,6 +56,19 @@ impl SecurityContextManager {
         &self,
         qh: &QueueHandle<GlobalState>,
     ) -> std::io::Result<WpSecurityContextV1> {
+        // SP3/Redox: the path-socket variant below HANGS the panel at startup (it connects to its own
+        // listener before the compositor can accept: Redox's udsd blocks in connect). Until that is
+        // reworked (connect after the request is flushed, from another thread) refuse the listener:
+        // the caller logs the error and starts the applet with the host WAYLAND_DISPLAY instead.
+        // See old-tracker#12.
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = qh;
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "security contexts: no abstract sockets here (and the path socket variant hangs, see #12)",
+            ));
+        }
         // create a close fd that we can use to close the listener
         let (close_fd_ours, close_fd) = rustix::pipe::pipe()?;
         let s: String = Alphanumeric.sample_string(&mut rand::rng(), 50);
