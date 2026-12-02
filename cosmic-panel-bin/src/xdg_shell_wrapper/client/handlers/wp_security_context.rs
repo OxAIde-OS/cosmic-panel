@@ -56,30 +56,37 @@ impl SecurityContextManager {
         &self,
         qh: &QueueHandle<GlobalState>,
     ) -> std::io::Result<WpSecurityContextV1> {
-        // Abstract unix sockets are Linux-only.
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = qh;
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Unsupported,
-                "security contexts need abstract sockets",
-            ));
-        }
-        #[cfg(target_os = "linux")]
-        {
         // create a close fd that we can use to close the listener
         let (close_fd_ours, close_fd) = rustix::pipe::pipe()?;
         let s: String = Alphanumeric.sample_string(&mut rand::rng(), 50);
-        let addr = SocketAddr::from_abstract_name(s)?;
-        // this also listens on the socket
-        let listener = UnixListener::bind_addr(&addr)?;
+        // Abstract unix sockets are Linux-only: on other systems (Redox) bind a socket in the
+        // runtime dir and unlink the name as soon as both ends exist.
+        #[cfg(target_os = "linux")]
+        let (listener, conn) = {
+            let addr = SocketAddr::from_abstract_name(s)?;
+            // this also listens on the socket
+            let listener = UnixListener::bind_addr(&addr)?;
+            let conn = UnixStream::connect_addr(&addr)?;
+            (listener, conn)
+        };
+        #[cfg(not(target_os = "linux"))]
+        let (listener, conn) = {
+            let dir = std::env::var_os("XDG_RUNTIME_DIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+            let path = dir.join(format!("panel-security-{}.sock", &s[..20]));
+            let _ = std::fs::remove_file(&path);
+            let listener = UnixListener::bind(&path)?;
+            let conn = UnixStream::connect(&path);
+            let _ = std::fs::remove_file(&path);
+            (listener, conn?)
+        };
         let wp_security_context: WpSecurityContextV1 = self.manager.create_listener(
             listener.as_fd(),
             close_fd.as_fd(),
             qh,
             SecurityContext { conn: Arc::new(Mutex::new(None)) },
         );
-        let conn = UnixStream::connect_addr(&addr)?;
         // XXX make sure no one else can connect to the listener
         drop(close_fd_ours);
 
@@ -91,7 +98,6 @@ impl SecurityContextManager {
         }
 
         Ok(wp_security_context)
-        }
     }
 }
 
