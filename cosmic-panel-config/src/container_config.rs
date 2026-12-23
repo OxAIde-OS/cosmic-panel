@@ -82,15 +82,23 @@ impl CosmicPanelContainerConfig {
                     continue;
                 },
             };
-            match CosmicPanelConfig::get_entry(&config) {
-                Ok(entry) => {
-                    config_list.push(entry);
-                },
-                Err((mut errors, entry)) => {
-                    config_list.push(entry);
-                    entry_errors.append(&mut errors);
-                },
+            let (mut entry, mut errors) = match CosmicPanelConfig::get_entry(&config) {
+                Ok(entry) => (entry, Vec::new()),
+                Err((errors, entry)) => (entry, errors),
             };
+            // A key missing from a stored entry falls back to `CosmicPanelConfig::default()`, whose plugin lists
+            // are None, and write_entries then persisted that None over the built-in dock (no app list, no
+            // launcher). Use the built-in entry's lists for the keys that are not stored at all.
+            if let Some(builtin) = Self::default().config_list.into_iter().find(|c| c.name == name) {
+                if config.get::<Option<Vec<String>>>("plugins_center").is_err() {
+                    entry.plugins_center = builtin.plugins_center;
+                }
+                if config.get::<Option<(Vec<String>, Vec<String>)>>("plugins_wings").is_err() {
+                    entry.plugins_wings = builtin.plugins_wings;
+                }
+            }
+            config_list.push(entry);
+            entry_errors.append(&mut errors);
         }
         if entry_errors.is_empty() {
             Ok(Self { config_list })
