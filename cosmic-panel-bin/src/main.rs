@@ -214,9 +214,13 @@ fn main() -> Result<()> {
                 tracing::trace!("Applet Message: {msg:?}");
                 match msg {
                     space::AppletMsg::NewProcess(id, process) => {
-                        if let Ok(key) = process_manager.start(process).await {
-                            let entry = process_ids.entry(id).or_default();
-                            entry.push(key);
+                        match process_manager.start(process).await {
+                            Ok(key) => {
+                                let entry = process_ids.entry(id).or_default();
+                                entry.push(key);
+                            },
+                            // was ignored: a failed spawn left an applet (clock, launcher button, ...) missing without a log line
+                            Err(err) => error!("Failed to start an applet process of {id}: {err:?}"),
                         }
                     },
                     space::AppletMsg::NewNotificationsProcess(
