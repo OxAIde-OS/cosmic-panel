@@ -218,6 +218,11 @@ fn main() -> Result<()> {
                             Ok(key) => {
                                 let entry = process_ids.entry(id).or_default();
                                 entry.push(key);
+                                // Redox: one applet fork/exec at a time. A child forked while the previous one (or a worker
+                                // thread) is between fork and exec has been seen to never reach exec (xhcid had the same
+                                // pattern); give each start time to finish before the next fork.
+                                #[cfg(target_os = "redox")]
+                                tokio::time::sleep(Duration::from_millis(400)).await;
                             },
                             // was ignored: a failed spawn left an applet (clock, launcher button, ...) missing without a log line
                             Err(err) => error!("Failed to start an applet process of {id}: {err:?}"),
