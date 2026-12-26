@@ -79,6 +79,25 @@ fn main() -> Result<()> {
         tracing_subscriber::registry().with(fmt_layer).with(filter_layer).init();
     }
 
+    // launch-pad (spawns/restarts/reaps the applets) logs through the `log` crate, which the tracing subscriber here
+    // (built without tracing-log) drops: a failing applet start/exit was invisible. Print those records to stderr.
+    struct LaunchPadLog;
+    impl log::Log for LaunchPadLog {
+        fn enabled(&self, m: &log::Metadata) -> bool {
+            m.target().starts_with("launch_pad")
+        }
+        fn log(&self, r: &log::Record) {
+            if self.enabled(r.metadata()) {
+                eprintln!("launch_pad {} {}", r.level(), r.args());
+            }
+        }
+        fn flush(&self) {}
+    }
+    static LAUNCH_PAD_LOG: LaunchPadLog = LaunchPadLog;
+    if log::set_logger(&LAUNCH_PAD_LOG).is_ok() {
+        log::set_max_level(log::LevelFilter::Debug);
+    }
+
     log_panics::init();
 
     let arg = std::env::args().nth(1);
