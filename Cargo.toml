@@ -47,3 +47,5 @@ wayland-protocols-misc = { git = "https://github.com/jackpot51/wayland-rs.git", 
 wayland-protocols-wlr = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
 wayland-server = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
 wayland-sys = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
+[patch."https://github.com/pop-os/launch-pad.git"]
+launch-pad = { path = "launch-pad-redox" }
